@@ -2,6 +2,9 @@
 
 ## Troubleshooting
 
+- **Art actions fail with no Allow prompt on the TV:** the TV only pairs its remote and art
+  channels with a client in its own subnet. From another VLAN the connection times out at once.
+
 **The TV keeps asking "Allow?"**
 
 - A popup named `HomeAssistant` comes from Home Assistant's built-in *Samsung Smart TV*

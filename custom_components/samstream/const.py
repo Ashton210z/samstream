@@ -50,6 +50,7 @@ CONF_OCF_HOST: Final = "ocf_host"
 # The owner credential onboarding derived, kept to control and later release the TV.
 CONF_OCF_OWNER_PSK: Final = "ocf_owner_psk"
 CONF_OCF_DEVICE_UUID: Final = "ocf_device_uuid"
+CONF_OCF_PROFILE: Final = "ocf_profile"
 CONF_OCF_SECURE_PORT: Final = "ocf_secure_port"
 # Set when local control was just connected: show "set up" on the TV once.
 CONF_OCF_WELCOME: Final = "ocf_welcome"

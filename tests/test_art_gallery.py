@@ -121,6 +121,8 @@ async def test_art_actions_need_a_frame(
     hass: HomeAssistant, mock_tv: MagicMock
 ) -> None:
     mock_tv.art_select = AsyncMock()
+    # No art channel answers, so this is not a TV with Art Mode.
+    mock_tv.art = MagicMock(side_effect=SamstreamConnectionError("no art"))
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,
@@ -131,6 +133,24 @@ async def test_art_actions_need_a_frame(
     with pytest.raises(ServiceValidationError):
         await _list(hass)
     mock_tv.art_select.assert_not_called()
+
+
+@pytest.mark.usefixtures("setup_entry")
+async def test_art_actions_when_the_art_channel_answers(
+    hass: HomeAssistant, mock_tv: MagicMock
+) -> None:
+    """A TV that does not say Frame but has Art Mode (#38)."""
+    mock_tv.art_select = AsyncMock()
+    channel = mock_tv.art.return_value.__aenter__.return_value
+    channel.get_art_mode = AsyncMock(return_value=False)
+    await hass.services.async_call(
+        DOMAIN,
+        "select_art",
+        {"entity_id": TV, "content_id": "MY_F0001"},
+        blocking=True,
+    )
+    mock_tv.art_select.assert_called_once()
+    assert hass.states.get(TV).attributes["frame_tv"] is True
 
 
 async def test_thumbnail_view(

@@ -120,8 +120,9 @@ def _frame_entry(hass: HomeAssistant, entry_id: str) -> SamstreamConfigEntry | N
         or entry.state is not ConfigEntryState.LOADED
     ):
         return None
-    info = entry.runtime_data.coordinator.data.info
-    return entry if info and info.frame_tv else None
+    coordinator = entry.runtime_data.coordinator
+    info = coordinator.data.info
+    return entry if coordinator.art_found or (info and info.frame_tv) else None
 
 
 def describe(

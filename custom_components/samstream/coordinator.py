@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import logging
 import time
 from collections import deque
@@ -38,6 +39,7 @@ from .const import (
     CONF_IP_CONTROL,
     CONF_IP_CONTROL_PORT,
     CONF_IP_CONTROL_TOKEN,
+    CONF_OCF_PROFILE,
     CONF_SCAN_INTERVAL,
     CONF_TV_SECRET,
     CONF_WOL_TARGET,
@@ -178,6 +180,8 @@ class SamstreamCoordinator(DataUpdateCoordinator[SamstreamState]):
         self._apps_scanned_at: float | None = None
         # The TV's connection to HA's local OCF cloud, when local control is on.
         self.ocf_device: CloudDevice | None = None
+        # The art channel answered on a TV that does not say it is a Frame.
+        self.art_found = False
         self._reading_playback = False
         # Starting a missing notifier: one try at a time, then a growing wait.
         self._starting_notifier = False
@@ -570,6 +574,7 @@ class SamstreamCoordinator(DataUpdateCoordinator[SamstreamState]):
         Not `async_set_updated_data`: that resets the poll timer, and the TV
         reports every few seconds, so the power check would never run.
         """
+        self._async_save_profile(_device)
         reported = self.ocf_state()
         if (
             self.data is not None
@@ -585,6 +590,24 @@ class SamstreamCoordinator(DataUpdateCoordinator[SamstreamState]):
         if state != self.data:
             self.data = state
             self.async_update_listeners()
+
+    @callback
+    def _async_save_profile(self, device: CloudDevice) -> None:
+        """Keep a Tizen 6.5 TV's profile: it posts it only during setup (#37)."""
+        entry = self.config_entry
+        if (
+            not device.ping_changed
+            or device.profile is None
+            or entry.data.get(CONF_OCF_PROFILE) == device.profile
+        ):
+            return
+        try:
+            json.dumps(device.profile)
+        except TypeError, ValueError:
+            return
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_OCF_PROFILE: device.profile}
+        )
 
     async def async_current_app(self) -> str | None:
         """App on screen right now (fresh check); None for home or Live TV.

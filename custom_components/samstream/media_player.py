@@ -451,7 +451,7 @@ class SamstreamMediaPlayer(SamstreamEntity, MediaPlayerEntity):
         `sound_output` and `sound_output_type` (local control) are the TV's own
         codes, the same in every TV language, so automations can rely on them.
         """
-        attributes: dict[str, Any] = {"frame_tv": True} if self._frame else {}
+        attributes: dict[str, Any] = {"frame_tv": True} if self._has_art else {}
         if (playback := self.coordinator.data.playback) is not None:
             # The decoder line marked on this TV: playing/paused come from it.
             attributes["playback_line"] = playback.line
@@ -461,6 +461,10 @@ class SamstreamMediaPlayer(SamstreamEntity, MediaPlayerEntity):
             if ocf.sound_output_type:
                 attributes["sound_output_type"] = ocf.sound_output_type
         return attributes or None
+
+    @property
+    def _has_art(self) -> bool:
+        return self._frame or self.coordinator.art_found
 
     @property
     def _frame(self) -> bool:
@@ -773,7 +777,7 @@ class SamstreamMediaPlayer(SamstreamEntity, MediaPlayerEntity):
             can_expand=True,
             children=[
                 self._browse_apps(children=False),
-                *([_art_folder()] if self._frame else []),
+                *([_art_folder()] if self._has_art else []),
                 library,
             ],
         )
@@ -1836,18 +1840,29 @@ class SamstreamMediaPlayer(SamstreamEntity, MediaPlayerEntity):
                     return
         _LOGGER.warning("%s did not go back to standby", self.entity_id)
 
-    def _require_frame(self) -> None:
-        if not self._frame:
+    async def _async_require_art(self) -> None:
+        """Accept a Frame, or any TV whose art channel answers.
+
+        Some TVs with Art Mode report `FrameTVSupport: false` (the 2026 S99H).
+        """
+        if self._frame or self.coordinator.art_found:
+            return
+        try:
+            async with asyncio.timeout(ART_MODE_WAIT), self.coordinator.tv.art() as art:
+                await art.get_art_mode()
+        except (SamstreamError, TimeoutError) as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="not_a_frame"
-            )
+            ) from err
+        self.coordinator.art_found = True
+        self.async_write_ha_state()
 
     async def async_select_art(self, content_id: str, matte: str | None = None) -> None:
         """Show one stored artwork on a Frame (the `select_art` action).
 
         `matte` (`none` or `<style>_<colour>`) changes its border first.
         """
-        self._require_frame()
+        await self._async_require_art()
         await self._async_call(self.coordinator.tv.art_select(content_id, matte=matte))
         await self.coordinator.async_request_refresh()
 
@@ -1859,7 +1874,7 @@ class SamstreamMediaPlayer(SamstreamEntity, MediaPlayerEntity):
         `mattes` lists the borders the TV offers (styles, colours as RGB) and
         `upload_url` is where the card POSTs a cropped picture.
         """
-        self._require_frame()
+        await self._async_require_art()
         tv = self.coordinator.tv
 
         async def _listing() -> tuple[list[dict[str, Any]], str | None, Any]:
@@ -1888,7 +1903,7 @@ class SamstreamMediaPlayer(SamstreamEntity, MediaPlayerEntity):
         returned so it can be shown later; `show: true` switches to it at once.
         The user can also pick it from Art Mode on the TV.
         """
-        self._require_frame()
+        await self._async_require_art()
         resolved = await resolve_package_path(self.hass, path)
         suffix = resolved.suffix.lower().lstrip(".")
         file_type = "jpg" if suffix in ("jpg", "jpeg") else "png"

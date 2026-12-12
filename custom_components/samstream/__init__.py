@@ -46,6 +46,7 @@ from .const import (
     ATTR_PATH,
     CERT_CHECK_INTERVAL,
     CONF_OCF_OWNER_PSK,
+    CONF_OCF_PROFILE,
     CONF_OCF_SECURE_PORT,
     CONF_TOKEN,
     CORNER_FITS,
@@ -482,6 +483,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SamstreamConfigEntry) ->
     coordinator.ocf_device = await async_get_ocf_service(hass).async_register(
         entry, coordinator.async_ocf_updated
     )
+    if (device := coordinator.ocf_device) and CONF_OCF_PROFILE in entry.data:
+        device.profile = entry.data[CONF_OCF_PROFILE]
+        device.ping_changed = True
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(coordinator.async_watch_playback())
     async_setup_voice(hass, entry)
