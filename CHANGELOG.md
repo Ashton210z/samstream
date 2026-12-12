@@ -2,11 +2,16 @@
 
 Every release's section below is what Home Assistant shows in the update dialog.
 
-## Unreleased
+## 0.5.1b8 (2026-12-13, beta)
 
 ### 📺 Camera on a 2017 TV (Tizen 3.0): a moving picture instead of one still
 
 - **Fixed:** On a 2017 TV (Tizen 3.0) the camera showed one picture and then stopped with a decode error ([#39](https://github.com/Mrslimon/samstream/issues/39)). The app now loads there, and asks for a stream whose every fragment starts on a key frame, which that TV needs. Home Assistant then re-encodes the camera with a key frame every half second. On Tizen 3.0 the camera plays **without sound**, because the live camera sound still broke playback there. Newer TVs are not affected. Checked on a 2017 Frame (UE65LS003).
+
+### 🖼️ Art actions and Tizen 6.5
+
+- **Fixed:** Art actions now work on a TV that has Art Mode but does not report itself as a Frame, such as the 2026 S99H ([#38](https://github.com/Mrslimon/samstream/issues/38)).
+- **Changed:** A Tizen 6.5 TV's local control profile is now kept across restarts ([#37](https://github.com/Mrslimon/samstream/issues/37)).
 
 ## 0.5.1b7 (2026-12-12, beta)
 
