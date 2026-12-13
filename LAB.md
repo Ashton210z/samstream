@@ -1,8 +1,10 @@
 # Lab fork of Samstream
 
 This fork carries small patches on top of upstream releases
-(https://github.com/Mrslimon/samstream). Versions are the upstream version plus
-`.postN`, so `0.5.0.post1` is upstream 0.5.0 with lab patch set 1. The
+(https://github.com/Mrslimon/samstream). Versions are the upstream version plus a
+fourth number, so `0.5.0.1` is upstream 0.5.0 with lab patch set 1. (Not
+`.postN` or `-lab.N`: Home Assistant's AwesomeVersion sorts those below the
+upstream version.) The
 `aiosamstream` requirement stays on the upstream PyPI release; every patch here
 is in `custom_components/samstream`.
 
