@@ -588,6 +588,46 @@ async def test_quiet_connected_tv_stays_live(
     assert coordinator.ocf_state() is not None
 
 
+@pytest.mark.parametrize("on_screen", ["HDMI1", "dtv", "webapp"])
+async def test_poll_skips_the_app_search_while_the_tv_reports(
+    hass: HomeAssistant,
+    ocf_entry: MockConfigEntry,
+    mock_tv: MagicMock,
+    on_screen: str,
+) -> None:
+    """Lab patch: no REST app search while local control says what is on screen.
+
+    The search asks the TV about every app, which stalls its REST server.
+    """
+    coordinator = ocf_entry.runtime_data.coordinator
+    device = _report(
+        ocf_entry,
+        {
+            **REPORT,
+            ocf_state.CONTENT_INFO: {
+                **REPORT[ocf_state.CONTENT_INFO],
+                f"{TV}input": on_screen,
+            },
+        },
+    )
+    mock_tv.foreground_app.reset_mock()
+    mock_tv.app_status.reset_mock()
+    await coordinator.async_refresh()
+    mock_tv.foreground_app.assert_not_awaited()
+    mock_tv.app_status.assert_not_awaited()
+    assert coordinator.data.ocf is not None
+    if on_screen == "webapp":
+        assert coordinator.data.app_id == "111299001912"
+    else:
+        assert coordinator.data.app_id is None
+
+    # The TV went quiet: local control is stale, so the poll searches again.
+    assert device.last_seen is not None
+    device.last_seen -= OCF_FRESH.total_seconds() + 1
+    await coordinator.async_refresh()
+    mock_tv.foreground_app.assert_awaited_once()
+
+
 @pytest.mark.parametrize(
     ("content", "sdb_ids", "expected"),
     [

@@ -289,14 +289,21 @@ class SamstreamCoordinator(DataUpdateCoordinator[SamstreamState]):
 
         await self._async_scan_apps()
         app_id = app_name = None
-        try:
-            foreground = await self._async_foreground(previous)
-        except SamstreamError as err:
-            _LOGGER.debug("No app status from %s: %s", self.config_entry.title, err)
+        if self._ocf_tells_screen():
+            # Lab patch: local control already says what is on screen, and
+            # _with_ocf below would replace the REST answer with it. Asking the
+            # TV about every app (from Home or an HDMI input) stalls its REST
+            # server for seconds, which other integrations polling it read as off.
+            pass
         else:
-            if foreground is not None:
-                app_id = foreground.app_id
-                app_name = self.apps.get(foreground.app_id, foreground.name)
+            try:
+                foreground = await self._async_foreground(previous)
+            except SamstreamError as err:
+                _LOGGER.debug("No app status from %s: %s", self.config_entry.title, err)
+            else:
+                if foreground is not None:
+                    app_id = foreground.app_id
+                    app_name = self.apps.get(foreground.app_id, foreground.name)
         return self._with_ocf(
             SamstreamState(
                 is_on=True,
@@ -484,6 +491,11 @@ class SamstreamCoordinator(DataUpdateCoordinator[SamstreamState]):
         if time.monotonic() - device.last_seen > OCF_FRESH.total_seconds():
             return None
         return device.state
+
+    def _ocf_tells_screen(self) -> bool:
+        """Whether _with_ocf will take the app on screen from local control."""
+        ocf = self.ocf_state()
+        return ocf is not None and bool(ocf.content_input)
 
     def _with_ocf(self, state: SamstreamState) -> SamstreamState:
         """Prefer what the TV itself reports over local control.
